@@ -26,19 +26,19 @@ CREATE TABLE IF NOT EXISTS categories (
   created_at DATETIME DEFAULT CURRENT_TIMESTAMP
 );
 
--- PRODUCTS (price stored as TEXT decimal like "199.99")
 CREATE TABLE IF NOT EXISTS products (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   category_id INTEGER,
   name TEXT NOT NULL,
   description TEXT DEFAULT '',
-  price TEXT NOT NULL,              -- decimal in TEXT
+  price TEXT NOT NULL,
   stock INTEGER NOT NULL DEFAULT 0 CHECK(stock >= 0),
   image_url TEXT DEFAULT '',
   is_active INTEGER NOT NULL DEFAULT 1,
   created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
   FOREIGN KEY(category_id) REFERENCES categories(id) ON DELETE SET NULL
 );
+
 
 CREATE INDEX IF NOT EXISTS idx_products_category_id ON products(category_id);
 CREATE INDEX IF NOT EXISTS idx_products_active ON products(is_active);
@@ -77,6 +77,48 @@ CREATE TABLE IF NOT EXISTS order_items (
   quantity INTEGER NOT NULL CHECK(quantity > 0),
   line_total TEXT NOT NULL,
   FOREIGN KEY(order_id) REFERENCES orders(id) ON DELETE CASCADE
+);
+CREATE TABLE IF NOT EXISTS user_certificates (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  user_id INTEGER NOT NULL,
+  public_key_pem TEXT NOT NULL,
+  certificate_pem TEXT NOT NULL,
+  fingerprint TEXT NOT NULL UNIQUE,
+  status TEXT NOT NULL DEFAULT 'active', -- active|revoked
+  issued_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+  revoked_at DATETIME,
+  FOREIGN KEY(user_id) REFERENCES users(id)
+);
+
+CREATE TABLE IF NOT EXISTS auth_challenges (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  user_id INTEGER NOT NULL,
+  nonce TEXT NOT NULL,
+  expires_at DATETIME NOT NULL,
+  used INTEGER NOT NULL DEFAULT 0,
+  FOREIGN KEY(user_id) REFERENCES users(id)
+);
+
+CREATE TABLE IF NOT EXISTS documents (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  owner_user_id INTEGER NOT NULL,
+  name TEXT NOT NULL,
+  content TEXT NOT NULL,
+  content_hash TEXT NOT NULL,
+  created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+  FOREIGN KEY(owner_user_id) REFERENCES users(id)
+);
+
+CREATE TABLE IF NOT EXISTS document_signatures (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  document_id INTEGER NOT NULL,
+  signer_user_id INTEGER NOT NULL,
+  signature_b64 TEXT NOT NULL,
+  signer_fingerprint TEXT NOT NULL,
+  verified INTEGER NOT NULL DEFAULT 0,
+  created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+  FOREIGN KEY(document_id) REFERENCES documents(id),
+  FOREIGN KEY(signer_user_id) REFERENCES users(id)
 );
 
 CREATE INDEX IF NOT EXISTS idx_orders_user_id ON orders(user_id);
